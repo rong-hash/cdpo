@@ -126,6 +126,7 @@ class AdvantageEstimator(str, Enum):
     OPO = "opo"
     GRPO_PASSK = "grpo_passk"
     GPG = "gpg"
+    CDPO = "cdpo"
 
 
 class AdaptiveKLController:
@@ -306,6 +307,101 @@ def compute_grpo_outcome_advantage(
         scores = scores.unsqueeze(-1) * response_mask
 
     return scores, scores
+
+
+@register_adv_est(AdvantageEstimator.CDPO)
+def compute_cdpo_outcome_advantage(
+    token_level_rewards: torch.Tensor,
+    response_mask: torch.Tensor,
+    index: np.ndarray,
+    weight: torch.Tensor,
+    epsilon: float = 1e-6,
+    norm_adv_by_std_in_grpo: bool = True,
+    config: Optional[AlgoConfig] = None,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """
+    Compute advantage for CDPO, operating on Outcome reward with multiple reward signals.
+    Supports both batch-level weights and per-sample weights.
+
+    Args:
+        token_level_rewards: `(torch.Tensor)`
+            shape is (bs, response_length, reward_num)
+        response_mask: `(torch.Tensor)`
+            shape is (bs, response_length)
+        index: `(np.ndarray)`
+            index array for grouping
+        weight: `(torch.Tensor)`
+            weight for each reward dimension, shape is (reward_num,) or (bs, reward_num)
+            If 1D, the same weight is used for all samples.
+            If 2D, per-sample weights are used.
+        epsilon: `(float)`
+            small value to avoid division by zero
+        norm_adv_by_std_in_grpo: `(bool)`
+            whether to scale the GRPO advantage for each reward dimension
+        config: `(Optional[AlgoConfig])`
+            algorithm configuration object
+
+    Returns:
+        advantages: `(torch.Tensor)`
+            shape is (bs, response_length)
+        returns: `(torch.Tensor)`
+            shape is (bs, response_length)
+    """
+    # 1. Sum up token level rewards along the sequence length dimension
+    # token_level_rewards shape: (bs, seq_len, reward_num) -> scores shape: (bs, reward_num)
+    scores = token_level_rewards.sum(dim=1)
+    bsz, reward_num = scores.shape
+    
+    # 2. Prepare weight tensor - handle both 1D and 2D cases
+    weight_tensor = weight.to(dtype=scores.dtype, device=scores.device)
+    if weight_tensor.dim() == 1:
+        # Expand to (bs, reward_num) for uniform weights
+        weight_tensor = weight_tensor.unsqueeze(0).expand(bsz, -1)
+    # Now weight_tensor is (bs, reward_num)
+    
+    id2score = defaultdict(list)
+    id2mean = {}
+    id2std = {}
+
+    with torch.no_grad():
+        # Group scores by prompt index
+        for i in range(bsz):
+            id2score[index[i]].append(scores[i])
+        
+        # Calculate mean and std for each prompt group
+        for idx, vals in id2score.items():
+            # vals is a list of tensors, each shape (reward_num,)
+            stacked_vals = torch.stack(vals)  # shape: (group_size, reward_num)
+            
+            if len(vals) == 1:
+                id2mean[idx] = torch.zeros_like(stacked_vals[0])
+                id2std[idx] = torch.ones_like(stacked_vals[0])
+            elif len(vals) > 1:
+                id2mean[idx] = torch.mean(stacked_vals, dim=0)
+                id2std[idx] = torch.std(stacked_vals, dim=0)
+            else:
+                raise ValueError(f"no score in prompt index: {idx}")
+        
+        # 3. Calculate advantage for each reward dimension and aggregate
+        final_scores = torch.zeros(bsz, device=scores.device, dtype=scores.dtype)
+        
+        for i in range(bsz):
+            # Normalize each reward dimension independently
+            # score_i: (reward_num,)
+            if norm_adv_by_std_in_grpo:
+                norm_score = (scores[i] - id2mean[index[i]]) / (id2std[index[i]] + epsilon)
+            else:
+                norm_score = scores[i] - id2mean[index[i]]
+            
+            # Weighted sum of normalized advantages using per-sample weights
+            # (reward_num,) * (reward_num,) -> scalar after sum
+            final_scores[i] = (norm_score * weight_tensor[i]).sum()
+
+        # 4. Broadcast to token level and apply mask
+        # final_scores shape: (bs,) -> (bs, 1) -> (bs, seq_len)
+        final_scores = final_scores.unsqueeze(-1) * response_mask
+
+    return final_scores, final_scores
 
 
 @register_adv_est(AdvantageEstimator.GRPO_PASSK)  # or simply: @register_adv_est("grpo_passk")

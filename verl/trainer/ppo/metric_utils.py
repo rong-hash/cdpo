@@ -17,7 +17,7 @@ Metrics related to the PPO trainer.
 
 from collections import defaultdict
 from functools import partial
-from typing import Any, Callable
+from typing import Any, Callable, Dict, List
 
 import numpy as np
 import torch
@@ -27,7 +27,7 @@ from verl.utils.import_utils import deprecated
 
 
 @deprecated("verl.utils.metric.reduce_metrics")
-def reduce_metrics(metrics: dict[str, list[Any]]) -> dict[str, Any]:
+def reduce_metrics(metrics: Dict[str, List[Any]]) -> Dict[str, Any]:
     """
     Reduces a dictionary of metric lists by computing the mean of each list.
 
@@ -47,7 +47,7 @@ def reduce_metrics(metrics: dict[str, list[Any]]) -> dict[str, Any]:
     return reduce_metrics(metrics)
 
 
-def _compute_response_info(batch: DataProto) -> dict[str, Any]:
+def _compute_response_info(batch: DataProto) -> Dict[str, Any]:
     """
     Computes information about prompts and responses from a batch.
 
@@ -77,7 +77,7 @@ def _compute_response_info(batch: DataProto) -> dict[str, Any]:
     )
 
 
-def compute_data_metrics(batch: DataProto, use_critic: bool = True) -> dict[str, Any]:
+def compute_data_metrics(batch: DataProto, use_critic: bool = True) -> Dict[str, Any]:
     """
     Computes various metrics from a batch of data for PPO training.
 
@@ -103,6 +103,8 @@ def compute_data_metrics(batch: DataProto, use_critic: bool = True) -> dict[str,
     """
     sequence_score = batch.batch["token_level_scores"].sum(-1)
     sequence_reward = batch.batch["token_level_rewards"].sum(-1)
+
+
 
     advantages = batch.batch["advantages"]
     returns = batch.batch["returns"]
@@ -170,6 +172,47 @@ def compute_data_metrics(batch: DataProto, use_critic: bool = True) -> dict[str,
         "prompt_length/clip_ratio": torch.mean(torch.eq(prompt_length, max_prompt_length).float()).detach().item(),
     }
 
+    if "syntax_reward" in batch.non_tensor_batch:
+        syntax_reward = batch.non_tensor_batch["syntax_reward"]
+        metrics["critic/syntax_reward/mean"] = syntax_reward.mean()
+        metrics["critic/syntax_reward/max"] = syntax_reward.max()
+        metrics["critic/syntax_reward/min"] = syntax_reward.min()
+    if "function_reward" in batch.non_tensor_batch:
+        function_reward = batch.non_tensor_batch["function_reward"]
+        metrics["critic/function_reward/mean"] = function_reward.mean()
+        metrics["critic/function_reward/max"] = function_reward.max()
+        metrics["critic/function_reward/min"] = function_reward.min()
+    if "synth_reward" in batch.non_tensor_batch:
+        synth_reward = batch.non_tensor_batch["synth_reward"]
+        metrics["critic/synth_reward/mean"] = synth_reward.mean()
+        metrics["critic/synth_reward/max"] = synth_reward.max()
+        metrics["critic/synth_reward/min"] = synth_reward.min()
+    if "ppa_reward" in batch.non_tensor_batch:
+        ppa_reward = batch.non_tensor_batch["ppa_reward"]
+        metrics["critic/ppa_reward/mean"] = ppa_reward.mean()
+        metrics["critic/ppa_reward/max"] = ppa_reward.max()
+        metrics["critic/ppa_reward/min"] = ppa_reward.min()
+    if "power_reward" in batch.non_tensor_batch:
+        power_reward = batch.non_tensor_batch["power_reward"]
+        metrics["critic/power_reward/mean"] = power_reward.mean()
+        metrics["critic/power_reward/max"] = power_reward.max()
+        metrics["critic/power_reward/min"] = power_reward.min()
+    if "area_reward" in batch.non_tensor_batch: 
+        area_reward = batch.non_tensor_batch["area_reward"]
+        metrics["critic/area_reward/mean"] = area_reward.mean()
+        metrics["critic/area_reward/max"] = area_reward.max()
+        metrics["critic/area_reward/min"] = area_reward.min()
+    if "delay_reward" in batch.non_tensor_batch:
+        delay_reward = batch.non_tensor_batch["delay_reward"]
+        metrics["critic/delay_reward/mean"] = delay_reward.mean()
+        metrics["critic/delay_reward/max"] = delay_reward.max()
+        metrics["critic/delay_reward/min"] = delay_reward.min()
+    if "format_reward" in batch.non_tensor_batch:
+        format_reward = batch.non_tensor_batch["format_reward"]
+        metrics["critic/format_reward/mean"] = format_reward.mean()
+        metrics["critic/format_reward/max"] = format_reward.max()
+        metrics["critic/format_reward/min"] = format_reward.min()
+
     # multi-turn conversation
     if "__num_turns__" in batch.non_tensor_batch:
         num_turns = batch.non_tensor_batch["__num_turns__"]
@@ -180,7 +223,7 @@ def compute_data_metrics(batch: DataProto, use_critic: bool = True) -> dict[str,
     return metrics
 
 
-def compute_timing_metrics(batch: DataProto, timing_raw: dict[str, float]) -> dict[str, Any]:
+def compute_timing_metrics(batch: DataProto, timing_raw: Dict[str, float]) -> Dict[str, Any]:
     """
     Computes timing metrics for different processing stages in PPO training.
 
@@ -222,7 +265,7 @@ def compute_timing_metrics(batch: DataProto, timing_raw: dict[str, float]) -> di
     }
 
 
-def compute_throughout_metrics(batch: DataProto, timing_raw: dict[str, float], n_gpus: int) -> dict[str, Any]:
+def compute_throughout_metrics(batch: DataProto, timing_raw: Dict[str, float], n_gpus: int) -> Dict[str, Any]:
     """
     Computes throughput metrics for PPO training.
 
@@ -416,9 +459,7 @@ def process_validation_metrics(
                         metric[f"best@{n}/mean"], metric[f"best@{n}/std"] = bon_mean, bon_std
                         metric[f"worst@{n}/mean"], metric[f"worst@{n}/std"] = won_mean, won_std
                         if var2vals.get("pred", None) is not None:
-                            vote_data = [
-                                {"val": val, "pred": pred} for val, pred in zip(var_vals, var2vals["pred"], strict=True)
-                            ]
+                            vote_data = [{"val": val, "pred": pred} for val, pred in zip(var_vals, var2vals["pred"])]
                             [(maj_n_mean, maj_n_std)] = bootstrap_metric(
                                 data=vote_data,
                                 subset_size=n,
