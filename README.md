@@ -51,7 +51,7 @@ Ensure Docker is running on your system before executing these commands.
 Example data formats used for training and evaluation can be found in the `data/` directory:
 
 *   **SFT Data:** See `data/sft_dataset_example.json` for the instruction/output format used in supervised fine-tuning.
-*   **CDPO/RTLLM Data:** See `data/r1_dataset_example.json` for the format including problem descriptions, gold solutions, testbenches, and PPA metrics used in GRPO and RTLLM evaluation.
+*   **CDPO/RTLLM Data:** See `data/r1_dataset_example.json` for the format including problem descriptions, gold solutions, testbenches, and PPA metrics used in CDPO and RTLLM evaluation.
 
 ## Training
 
