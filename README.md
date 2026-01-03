@@ -22,7 +22,7 @@ Reasoning cold start data is located in data zip file.
 
 **b. Training Setup**
 
-We mainly relies on Verl to build up the DPPO algorithm. Please install with the docker image.
+We mainly relies on Verl to build up the CDPO algorithm. Please install with the docker image.
 
 ```
 docker create --runtime=nvidia --gpus all --net=host --shm-size="10g" --cap-add=SYS_ADMIN -v .:/workspace/verl --name verl <image:tag> sleep infinity
@@ -63,30 +63,30 @@ SFT is performed using LLaMA Factory.
 *   **Run Training:** Execute the training using the `llamafactory-cli`. Adjust `CUDA_VISIBLE_DEVICES` as needed.
 
     ```bash
-    CUDA_VISIBLE_DEVICES=0,1,2,3 FORCE_TORCHRUN=1 llamafactory-cli train recipes/sft/qwen2.5-coder-7B-full_sft.yaml
+    CUDA_VISIBLE_DEVICES=0,1,2,3 FORCE_TORCHRUN=1 llamafactory-cli train recipe/sft/qwen2.5-coder-7B-full_sft.yaml
     ```
 
-### 2. DPPO Training
+### 2. CDPO Training
 
 Please ensure the path of base models and datasets are correct in the shell scripts.
 
 Train CodeQwen
 ```bash
-test_dppo_7b_verilog_codeqwen.sh
+./recipe/cdpo/test_cdpo_7b_verilog_codeqwen.sh
 ```
 
 Train Qwen2.5-Coder
 
 ```bash
-test_dppo_7b_verilog_qwen2.5.sh
+./recipe/cdpo/test_cdpo_7b_verilog_qwen.sh
 ```
 Train DeepSeek-Coder
 ```bash
-test_dppo_7b_verilog_deepseekcoder.sh
+./recipe/cdpo/test_cdpo_7b_verilog_deepseekcoder.sh
 ```
 Train CodeLlama
 ```bash
-test_dppo_7b_verilog_codellama.sh
+./recipe/cdpo/test_cdpo_7b_verilog_codellama.sh
 ```
 
 ## Evaluation
@@ -141,6 +141,6 @@ Generate Verilog code solutions for the VerilogEval benchmark problems (Human or
 python src/evaluation/benchmark_model_ppa.py --bench_type <bench_type>
 ```
 
-<bench_type> should be in [ppa, power, area, delay, area_delay, power_delay]
+bench_type should be in [ppa, power, area, delay, area_delay, power_delay]
 
 

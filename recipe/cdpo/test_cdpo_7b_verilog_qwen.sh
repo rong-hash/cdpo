@@ -55,8 +55,8 @@ HYDRA_FULL_ERROR=1
 
 # Paths
 RAY_DATA_HOME=${RAY_DATA_HOME:-"/root_extends/verl"}
-MODEL_PATH=${MODEL_PATH:-"/public/public_extends/checkpoint-1227"}
-CKPTS_DIR=${CKPTS_DIR:-"/public/public_extends/Qwen2.5-7B-Verilog-CDPO-curriculum-ppa"}
+MODEL_PATH=${MODEL_PATH:-"/public/checkpoint-1227"}
+CKPTS_DIR=${CKPTS_DIR:-"/public/Qwen2.5-7B-Verilog-CDPO-curriculum-ppa"}
 TRAIN_FILE=${TRAIN_FILE:-"/public/data/verilog_reasoning_data_dapo_ppa_with_preferences/data.parquet"}
 TEST_FILE=${TEST_FILE:-"/public/data/verilog_reasoning_data_dapo_ppa_with_preferences_test/verilog_reasoning_data_test.parquet"}
 

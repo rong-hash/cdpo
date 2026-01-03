@@ -389,6 +389,7 @@ class RayPPOTrainer:
             AdvantageEstimator.OPO,
             AdvantageEstimator.REINFORCE_PLUS_PLUS_BASELINE,
             AdvantageEstimator.GPG,
+            AdvantageEstimator.CDPO,
         ]:
             self.use_critic = False
         else:

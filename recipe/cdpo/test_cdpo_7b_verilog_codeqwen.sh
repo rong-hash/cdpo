@@ -140,3 +140,4 @@ CUDA_VISIBLE_DEVICES=0,1,2,3 python3 -m recipe.cdpo.main_cdpo \
     trainer.resume_mode=auto \
     trainer.log_val_generations=10
 
+
